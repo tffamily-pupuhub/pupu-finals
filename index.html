@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#faf9f4"><meta name="referrer" content="no-referrer"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><title>扑扑期末复习站</title>
+<style>*{box-sizing:border-box}body{display:grid;place-items:center;min-height:94vh;font:16px system-ui;color:#332a40;background:#faf9f4}form{text-align:center;width:min(90vw,390px);background:#efeaff;border:2px solid;border-radius:28px;box-shadow:5px 5px;padding:25px}img{width:128px}h1{font-size:25px;margin:8px}input,button{width:100%;font:inherit;padding:14px;border:2px solid #332a40;border-radius:16px;margin:6px 0}button{font-weight:bold;background:#ffe692;box-shadow:2px 3px;cursor:pointer}p{font-size:14px;line-height:1.7}small{display:block;margin-top:16px}</style>
+<form><img src="teach.webp"><h1>扑扑期末复习站</h1><p id="tip">请在自己的设备上粘贴解锁码。<br>解锁后，这台设备会记住它。</p><input type=password required autocomplete=off placeholder="粘贴解锁码" aria-label="解锁码"><button>进入复习站 →</button><small>添加到主屏幕后，首次请联网打开</small></form>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+const form=document.querySelector('form'),msg=document.querySelector('#tip'),field=document.querySelector('input'),slot='pupu-finals-unlock1';
+async function unlock(code){
+ if(!/^[0-9a-f]{32}$/i.test(code)){msg.textContent='请完整粘贴 32 位解锁码';return}
+ form.querySelector('button').disabled=true;msg.textContent='正在加载复习资料…'
+ try{
+ let res=await fetch('./study.bin');if(!res.ok)throw Error()
+ let a=new Uint8Array(await res.arrayBuffer()),k=await crypto.subtle.importKey('raw',Uint8Array.from(code.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt'])
+ let bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},k,a.subarray(12))
+ let html=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+ try{localStorage.setItem(slot,code)}catch{}
+ document.open();document.write(html);document.close()
+ }catch(e){msg.textContent=e.name==='OperationError'?'解锁码不匹配，请重新粘贴':'加载失败，请联网重试并使用新版 Safari 或 Chrome';form.querySelector('button').disabled=false}
+}
+form.onsubmit=e=>{e.preventDefault();unlock(field.value.trim())}
+try{let saved=localStorage.getItem(slot);if(saved)unlock(saved)}catch{}
+</script></html>
